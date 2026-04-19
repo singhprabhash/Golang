@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Todo App</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #0f0f11;
+    --surface: #1a1a1f;
+    --border: #2a2a32;
+    --accent: #7c6af7;
+    --accent2: #f76a8c;
+    --text: #e8e8f0;
+    --muted: #666680;
+    --done: #3a3a46;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 60px 20px;
+  }
+
+  .container { width: 100%; max-width: 560px; }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 2.8rem;
+    letter-spacing: -1px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 8px;
+  }
+
+  .subtitle { color: var(--muted); font-size: .8rem; margin-bottom: 36px; }
+
+  .add-row {
+    display: flex; gap: 10px;
+    margin-bottom: 28px;
+  }
+
+  input[type="text"] {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: .85rem;
+    outline: none;
+    transition: border-color .2s;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+  input[type="text"]::placeholder { color: var(--muted); }
+
+  button.add-btn {
+    background: var(--accent);
+    border: none;
+    border-radius: 10px;
+    color: #fff;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: .9rem;
+    padding: 12px 22px;
+    cursor: pointer;
+    transition: opacity .2s, transform .1s;
+  }
+  button.add-btn:hover { opacity: .85; }
+  button.add-btn:active { transform: scale(.97); }
+
+  .stats {
+    font-size: .75rem;
+    color: var(--muted);
+    margin-bottom: 14px;
+    display: flex; justify-content: space-between;
+  }
+
+  .list { display: flex; flex-direction: column; gap: 8px; }
+
+  .todo-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    transition: border-color .2s, opacity .3s;
+    animation: slideIn .25s ease;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .todo-item.done {
+    opacity: .5;
+    border-color: transparent;
+  }
+
+  .check-btn {
+    width: 22px; height: 22px;
+    border-radius: 6px;
+    border: 2px solid var(--border);
+    background: transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .15s, border-color .15s;
+    font-size: 13px;
+    color: #fff;
+  }
+  .todo-item.done .check-btn {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .title {
+    flex: 1;
+    font-size: .85rem;
+    transition: color .2s;
+  }
+  .todo-item.done .title {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+
+  .date { font-size: .7rem; color: var(--muted); flex-shrink: 0; }
+
+  .del-btn {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 1rem;
+    padding: 2px 4px;
+    border-radius: 4px;
+    transition: color .15s;
+  }
+  .del-btn:hover { color: var(--accent2); }
+
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    font-size: .8rem;
+    padding: 48px 0;
+    border: 1px dashed var(--border);
+    border-radius: 12px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>todo.</h1>
+  <p class="subtitle">backed by Go · net/http · in-memory store</p>
+
+  <div class="add-row">
+    <input id="inp" type="text" placeholder="What needs doing?" />
+    <button class="add-btn" onclick="addTodo()">+ Add</button>
+  </div>
+
+  <div class="stats">
+    <span id="stat-total">0 tasks</span>
+    <span id="stat-done">0 done</span>
+  </div>
+
+  <div id="list" class="list"></div>
+</div>
+
+<script>
+const API = '/todos';
+
+async function load() {
+  const res = await fetch(API);
+  const todos = await res.json();
+  render(todos);
+}
+
+function render(todos) {
+  const list = document.getElementById('list');
+  const total = document.getElementById('stat-total');
+  const done  = document.getElementById('stat-done');
+
+  total.textContent = todos.length + ' task' + (todos.length !== 1 ? 's' : '');
+  done.textContent  = todos.filter(t => t.done).length + ' done';
+
+  if (todos.length === 0) {
+    list.innerHTML = '<div class="empty">✦ no tasks yet — add one above</div>';
+    return;
+  }
+
+  list.innerHTML = todos.map(t => `
+    <div class="todo-item ${t.done ? 'done' : ''}" id="item-${t.id}">
+      <button class="check-btn" onclick="toggle(${t.id})">${t.done ? '✓' : ''}</button>
+      <span class="title">${escape(t.title)}</span>
+      <span class="date">${fmtDate(t.created_at)}</span>
+      <button class="del-btn" onclick="del(${t.id})">✕</button>
+    </div>
+  `).join('');
+}
+
+async function addTodo() {
+  const inp = document.getElementById('inp');
+  const title = inp.value.trim();
+  if (!title) return inp.focus();
+  await fetch(API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title })
+  });
+  inp.value = '';
+  load();
+}
+
+async function toggle(id) {
+  await fetch(`${API}/${id}`, { method: 'PUT' });
+  load();
+}
+
+async function del(id) {
+  await fetch(`${API}/${id}`, { method: 'DELETE' });
+  load();
+}
+
+function escape(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function fmtDate(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('en', { month:'short', day:'numeric' });
+}
+
+document.getElementById('inp').addEventListener('keydown', e => {
+  if (e.key === 'Enter') addTodo();
+});
+
+load();
+</script>
+</body>
+</html>
